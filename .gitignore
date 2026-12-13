@@ -35,3 +35,6 @@ test_order_book/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local-only working folder of the owner (original files; never published)
+_private/

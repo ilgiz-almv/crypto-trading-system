@@ -68,7 +68,8 @@ decisions are in [`docs/architecture.md`](docs/architecture.md).
 | 2024 | Live operation with real orders | `docs/live-operation-evidence.md` |
 | Sep 2024 - Jun 2025 | Activity drops; occasional data refreshes | Log volume by month in `docs/data-inventory.md` |
 | Mar 2025 | Cleaned extract published as `binance_utils`; the plotting code published separately as `trading_indicators_dashboard` | `binance_utils` is the first two commits of this repository; `trading_indicators_dashboard` was a separate repository |
-| Dec 2026 | This publication | This commit |
+| Oct 2025 | Charter and architecture for the next iteration (not built) | [The next iteration](#the-next-iteration-designed-in-oct-2025-not-built) |
+| Dec 2026 | This publication | The last commits |
 
 ## Data infrastructure
 
@@ -212,6 +213,33 @@ sample, so I stopped.
    margin posted is about 1 % of the position value. Depending on the margin mode, which is unknown,
    the liquidation price can therefore sit closer than the stop. I would compute the liquidation
    price for every order and refuse the trade unless it lies well beyond the stop.
+
+### The next iteration (designed in Oct 2025, not built)
+
+In Oct 2025 I wrote a charter and an architecture document for a rebuild that takes these lessons
+in order. It was never built: the time went to other work. The plan had three phases, each with
+its own acceptance check:
+
+1. **Data infrastructure first.**
+   - Asynchronous WebSocket streams for executed trades, incremental order-book updates and
+     liquidations on spot and futures, with REST only for open interest.
+   - One timeline across all sources, with a target timestamp alignment of under 100 ms.
+   - Data-quality checks for gaps and inconsistent timestamps.
+   - Time-series storage that can be replayed for backtests and ML. Parquet, HDF5, TimescaleDB
+     and ClickHouse were to be compared on measured data volumes.
+   - A dashboard for live and historical playback.
+   - Acceptance: 24 hours of continuous operation without crashes, and dashboard updates under
+     2 seconds.
+2. **Strategy research on a backtesting framework** that replays the stored data. A strategy moves
+   on only if it beats transaction costs in simulation.
+3. **Execution last:** position and money management, logging and monitoring, paper trading
+   before live trading, then a dedicated server for 24/7 operation.
+
+The research focus was to move from signals on 5-minute bars to short-lived order-flow
+imbalances: order-book depth imbalance, asymmetries in resting limit orders, liquidation patterns
+and trade-flow anomalies, without holding a persistent directional position. The code was to be a
+typed, tested Python package (pytest, Pyright, ruff), built with AI coding agents working from the
+written charter and architecture.
 
 ## Repository layout
 
