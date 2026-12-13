@@ -1,0 +1,2 @@
+time_UTC;client_time_before_request;client_time_after_request;server_time_after_request;last_update_id_spot;last_update_id_perp;E_perp;T_perp
+2024-07-15 12:00:00+00:00;2024-07-15 12:00:00.014382+00:00;2024-07-15 12:00:01.755311+00:00;2024-07-15 12:00:01.761000+00:00;48865185665;4961307628658;1721044800729;1721044800664

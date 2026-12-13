@@ -1,4 +1,11 @@
-numpy
-pandas
-tabulate
+# Unpinned. These are the third-party packages imported by the code in system/, tools/ and research/.
+# The exact versions used in 2023-2024 were not recorded. The notebooks were last run on Python 3.12.4.
 python-binance
+pandas
+numpy
+tabulate
+matplotlib
+seaborn
+scikit-learn
+xgboost
+jupyter

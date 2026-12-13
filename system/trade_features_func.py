@@ -1,6 +1,6 @@
 from datetime import datetime
 
-# Trading constants and risk management parameters
+
 TAKER_RATE = 0.0005
 ATR_MULTIPLIER = {
     'BTCUSDT': {
@@ -30,7 +30,7 @@ PERP_AMOUNT_PRECISION = {
 MIN_STOP_LOSS_PCT = 0.004
 MAX_STOP_LOSS_PCT = 0.018
 
-# Data structure for storing trade details
+
 trade_date_columns = ['time', 't_exit']
 trade_dtype = {
     'symbol': 'object',
@@ -67,12 +67,10 @@ trade_dtype = {
 
 
 def num_to_str(amount, precision):
-    """Convert a number to a string with a given precision."""
     return "{:0.0{}f}".format(amount, precision)
 
 
 def calc_trade_res(entry_price, exit_price, amount, direction):
-    """Calculate trade result based on entry and exit prices."""
     if direction.lower() == 'long':
         return (exit_price - entry_price) * amount - calc_commission(entry_price, exit_price, amount)
     elif direction.lower() == 'short':
@@ -80,7 +78,6 @@ def calc_trade_res(entry_price, exit_price, amount, direction):
 
 
 def stop_loss(atr, atr_multiplier, min_stop_loss, max_stop_loss=None):
-    """Calculate the stop loss level based on ATR and risk management parameters."""
     if max_stop_loss:
         return min(max(atr * atr_multiplier, min_stop_loss), max_stop_loss)
     else:
@@ -88,7 +85,6 @@ def stop_loss(atr, atr_multiplier, min_stop_loss, max_stop_loss=None):
 
 
 def stop_loss_price(symbol, entry_price, direction, stop_loss):
-    """Calculate the stop loss price for a given trade direction."""
     price_precision = PERP_PRICE_PRECISION[symbol]
     if direction == 'long':
         return round(entry_price - stop_loss, price_precision)
@@ -97,8 +93,8 @@ def stop_loss_price(symbol, entry_price, direction, stop_loss):
 
 
 def take_profit_price(symbol, entry_price, direction, stop_loss, risk_profit_coef):
-    """Calculate the take profit price based on risk/reward ratio."""
     price_precision = PERP_PRICE_PRECISION[symbol]
+
     if direction == 'long':
         return round(entry_price + risk_profit_coef * stop_loss, price_precision)
     elif direction == 'short':
@@ -106,12 +102,10 @@ def take_profit_price(symbol, entry_price, direction, stop_loss, risk_profit_coe
 
 
 def calc_commission(entry_price, exit_price, amount_per_trade, taker_rate=TAKER_RATE):
-    """Calculate the trading commission for a given trade."""
     return taker_rate * (entry_price + exit_price) * amount_per_trade
 
 
 def calculate_sl_commission(direction, entry_price, stop_loss, amount_per_trade):
-    """Calculate the commission cost when a stop loss is triggered."""
     if direction == 'long':
         return calc_commission(entry_price, entry_price - stop_loss, amount_per_trade)
     elif direction == 'short':
@@ -119,46 +113,64 @@ def calculate_sl_commission(direction, entry_price, stop_loss, amount_per_trade)
 
 
 def amount_per_trade(symbol, direction, entry_price, stop_loss, usd_per_trade):
-    """Determine the trade amount based on risk management parameters."""
     amount_precision = PERP_AMOUNT_PRECISION[symbol]
     coef = 1.0
     coins_per_trade = coef * usd_per_trade / stop_loss
     while coef > 0.5:
         coef -= 0.01
         coins_per_trade = coef * usd_per_trade / stop_loss
-        commission = calculate_sl_commission(direction, entry_price, stop_loss, coins_per_trade)
+        commission = calculate_sl_commission(
+            direction, entry_price, stop_loss, coins_per_trade
+        )
+
         if (coins_per_trade * stop_loss + commission) <= usd_per_trade:
             break
     return float(round(coins_per_trade, amount_precision))
 
 
-def create_new_trade(symbol, timestamp, direction, entry_price, atr, usd_per_trade):
-    """Create a new trade dictionary with predefined risk parameters."""
+def create_new_trade(
+    symbol, timestamp, direction, entry_price, atr, usd_per_trade
+):
     if not isinstance(timestamp, datetime):
         raise ValueError(f"timestamp {timestamp} must be a datetime object")
 
     price_precision = PERP_PRICE_PRECISION[symbol]
+
     entry_price = round(float(entry_price), price_precision)
-    min_stop_loss = round(entry_price * MIN_STOP_LOSS_PCT, price_precision)
-    max_stop_loss = round(entry_price * MAX_STOP_LOSS_PCT, price_precision)
+    min_stop_loss_pct = MIN_STOP_LOSS_PCT
+    max_stop_loss_pct = MAX_STOP_LOSS_PCT
+
+    min_stop_loss = round(entry_price*min_stop_loss_pct, price_precision)
+    max_stop_loss = round(entry_price*max_stop_loss_pct, price_precision)
     atr_multiplier = ATR_MULTIPLIER[symbol][direction]
     hours_per_trade = HOURS_PER_TRADE[symbol][direction]
     risk_profit_coef = RISK_PROFIT_COEF[symbol][direction]
 
-    sl = round(stop_loss(atr, atr_multiplier, min_stop_loss, max_stop_loss), price_precision)
+    sl = round(
+        stop_loss(atr, atr_multiplier, min_stop_loss, max_stop_loss),
+        price_precision
+    )
     sl_price = stop_loss_price(symbol, entry_price, direction, sl)
     tp_price = take_profit_price(symbol, entry_price, direction, sl, risk_profit_coef)
     coins_amount = amount_per_trade(symbol, direction, entry_price, sl, usd_per_trade)
-
-    return {
+    new_trade = {
         'symbol': symbol,
         'time': timestamp,
         'trade_dir': direction,
         't_lim': hours_per_trade,
         'coins_amount': coins_amount,
         'limit_price': entry_price,
+        'limit_avgPrice': 0.0,
+        'limit_executedQty': 0.0,
         'stop_price': sl_price,
+        'stop_avgPrice': 0.0,
+        'stop_executedQty': 0.0,
         'tp_price': tp_price,
+        'tp_avgPrice': 0.0,
+        'tp_executedQty': 0.0,
+        'limit_id': direction + '_' + timestamp.strftime('%d_%b_%H_%M_%S'),
+        'stop_id': direction + '_' + timestamp.strftime('%d_%b_%H_%M_%S') + '_stop',
+        'tp_id': direction + '_' + timestamp.strftime('%d_%b_%H_%M_%S') + '_tp',
         'limit_status': 'not_created',
         'stop_status': 'not_created',
         'tp_status': 'not_created',
@@ -168,7 +180,12 @@ def create_new_trade(symbol, timestamp, direction, entry_price, atr, usd_per_tra
         'min_stop_loss': min_stop_loss,
         'max_stop_loss': max_stop_loss,
         'sl': sl,
+        't_exit': '',
         'reason_exit': 'no_exit',
         'trade_res': 0.0,
-        'duration_h': 0.0
+        'duration_h': 0.0,
+        'exit_avgPrice': 0.0,
+        'exit_executedQty': 0.0
     }
+
+    return new_trade
